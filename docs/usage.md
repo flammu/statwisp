@@ -125,7 +125,9 @@ Older files with `overlay.skin` set to `"classic"` or `"graphite"` open in Class
 
 ## Update StatWisp
 
-Run `statwisp --version` to check the installed version and `statwisp --update-source` to see the GitHub repository built into the app. The default local build prints `disabled` and skips manual and automatic checks.
+Run `statwisp --version` to check the installed version. Use `statwisp --update-source` and `statwisp --update-public-key` to inspect the embedded GitHub repository and verification key. The default local build prints `disabled` for both and skips manual and automatic checks.
+
+Run `statwisp --check-updates` to check once without opening the desktop, downloading an installer or changing your update history. A reachable repository with no stable release yet gets a separate message. A missing source, a failed request or an invalid signature returns a nonzero exit code.
 
 1. On a [configured build](releases.md#choose-the-update-source), select **Settings → Check for updates…**. Only newer stable releases are offered.
 2. Use **View release** to review the changes. Save or discard pending settings before choosing **Update and restart**. You can cancel until installation begins.

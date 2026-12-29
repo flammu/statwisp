@@ -5,6 +5,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 Set-Location (Join-Path $PSScriptRoot '..')
 $version = (cargo pkgid --locked -p statwisp).Split('#')[-1]
 $repository = if ($env:STATWISP_UPDATE_REPOSITORY) { $env:STATWISP_UPDATE_REPOSITORY } else { 'disabled' }
+$publicKey = if ($env:STATWISP_UPDATE_PUBLIC_KEY) { $env:STATWISP_UPDATE_PUBLIC_KEY } else { 'disabled' }
 $name = "StatWisp-$version-windows-x86_64"
 $out = if ($env:STATWISP_DIST_DIR) {
     [IO.Path]::GetFullPath($env:STATWISP_DIST_DIR, $PWD.Path)
@@ -67,7 +68,7 @@ function Assert-StatWispSignature($File, [switch]$Sign) {
 function Test-StatWisp($File) {
     Assert-StatWispSignature $File
     Invoke-CheckedProcess $File '--help'
-    $checks = @{ '--version' = "StatWisp $version"; '--update-source' = $repository }
+    $checks = @{ '--version' = "StatWisp $version"; '--update-source' = $repository; '--update-public-key' = $publicKey }
     foreach ($check in $checks.GetEnumerator()) {
         $probe = [Diagnostics.ProcessStartInfo]::new($File, $check.Key)
         $probe.UseShellExecute = $false
@@ -100,6 +101,7 @@ function Test-StatWispUpgrade($Directory, $Payload, $ParentId, [switch]$Portable
     $helper.Environment['SW_PAYLOAD'] = Join-Path $update 'new.exe'
     $helper.Environment['SW_PAYLOAD_SHA256'] = (Get-FileHash -LiteralPath $Payload -Algorithm SHA256).Hash
     $helper.Environment['SW_REPOSITORY'] = $repository
+    $helper.Environment['SW_PUBLIC_KEY'] = $publicKey
     $helper.Environment['SW_CURRENT'] = '0.0.0'
     $helper.Environment['SW_VERSION'] = $version
     $helper.Environment['SW_PORTABLE'] = if ($Portable) { '1' } else { '0' }

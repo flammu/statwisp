@@ -21,3 +21,5 @@
 - Reduced executable and package sizes. Added optional local Windows signing, macOS Developer ID signing and notarization.
 - Local builds skip update checks by default. Configured builds verify the update source and package before installation.
 - Added installation conflict checks and startup recovery for portable, Windows installer and macOS updates. PackageKit handles Debian upgrades.
+- Added `--check-updates` and `--update-public-key`. The desktop distinguishes an empty stable channel from a failed check.
+- Added signing and package recovery rehearsals. Upgrades check that the installed app retains its update source and public key.

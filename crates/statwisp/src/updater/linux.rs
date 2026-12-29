@@ -27,7 +27,7 @@ pub(super) fn suffix(exe: &Path) -> Option<&'static str> {
     .then_some(ARCHIVE)
 }
 
-fn verify_deb(file: &Path, version: &semver::Version) -> io::Result<()> {
+pub(super) fn verify_deb(file: &Path, version: &semver::Version) -> io::Result<()> {
     let output = command("/usr/bin/dpkg-deb")
         .arg("--field")
         .arg(file)
@@ -37,7 +37,7 @@ fn verify_deb(file: &Path, version: &semver::Version) -> io::Result<()> {
     let expected = [
         "Package: statwisp",
         "Architecture: amd64",
-        &format!("Version: {version}"),
+        &format!("Version: {}", version.to_string().replacen('-', "~", 1)),
         &format!("Homepage: https://github.com/{}", super::repository()?),
     ];
     if !output.status.success()

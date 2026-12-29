@@ -122,6 +122,7 @@ pub(super) fn install(download: Download, exe: &Path) -> io::Result<Restart> {
         .env("SW_PAYLOAD", payload)
         .env("SW_PAYLOAD_SHA256", digest)
         .env("SW_REPOSITORY", super::repository()?)
+        .env("SW_PUBLIC_KEY", super::PUBLIC_KEY.unwrap_or("disabled"))
         .env("SW_VERSION", download.version.to_string())
         .env("SW_CURRENT", super::CURRENT)
         .env("SW_PORTABLE", if portable { "1" } else { "0" })

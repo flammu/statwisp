@@ -67,13 +67,15 @@ impl Frame {
                 buttons.push(dismiss(l.cancel));
                 (l.checking.to_owned(), l.releases.to_owned())
             }
-            State::Current | State::Failed(_) => {
+            State::Current | State::NoStableRelease | State::Failed(_) => {
                 let done = footer.take_right((width / 3).min(108));
                 let releases = footer.take_left(width * 2 / 5);
                 buttons.push((releases, l.releases, Action::Releases, false));
                 let message = if let State::Failed(reason) = state {
                     buttons.push((footer, l.retry, Action::Retry, false));
                     (l.update_failed.to_owned(), reason.to_string())
+                } else if matches!(state, State::NoStableRelease) {
+                    (l.no_stable_release.to_owned(), String::new())
                 } else {
                     (l.current_version.to_owned(), String::new())
                 };

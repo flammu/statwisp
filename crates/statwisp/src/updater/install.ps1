@@ -81,8 +81,9 @@ try {
         Assert-StatWispRegistration $env:SW_VERSION
     }
     if ((Get-StatWispOutput '--version') -cne ('StatWisp ' + $env:SW_VERSION) -or
-        (Get-StatWispOutput '--update-source') -ne $env:SW_REPOSITORY) {
-        throw 'Unexpected installed version or update source'
+        (Get-StatWispOutput '--update-source') -ne $env:SW_REPOSITORY -or
+        (Get-StatWispOutput '--update-public-key') -cne $env:SW_PUBLIC_KEY) {
+        throw 'Unexpected installed version, update source or public key'
     }
     $updated = [Diagnostics.Process]::Start($start)
     if ($updated.WaitForExit(5000) -and $updated.ExitCode -ne 0) {

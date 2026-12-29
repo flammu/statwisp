@@ -24,7 +24,6 @@ use tempfile::TempDir;
 
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const MAX_SIZE: u64 = 128 * 1024 * 1024;
-const KEY: Option<&str> = option_env!("STATWISP_UPDATE_PUBLIC_KEY");
 pub const REPOSITORY: Option<&str> = match option_env!("STATWISP_UPDATE_REPOSITORY") {
     Some(name) if !name.is_empty() => {
         assert!(
@@ -32,6 +31,25 @@ pub const REPOSITORY: Option<&str> = match option_env!("STATWISP_UPDATE_REPOSITO
             "STATWISP_UPDATE_REPOSITORY must be a GitHub owner/name"
         );
         Some(name)
+    }
+    _ => None,
+};
+pub const PUBLIC_KEY: Option<&str> = match option_env!("STATWISP_UPDATE_PUBLIC_KEY") {
+    Some(key) if !key.is_empty() => {
+        assert!(
+            REPOSITORY.is_some(),
+            "An update key requires an update repository"
+        );
+        assert!(key.len() == 64, "Expected a 32-byte update public key");
+        let mut i = 0;
+        while i < key.len() {
+            assert!(
+                matches!(key.as_bytes()[i], b'0'..=b'9' | b'a'..=b'f'),
+                "Expected lowercase hexadecimal in STATWISP_UPDATE_PUBLIC_KEY"
+            );
+            i += 1;
+        }
+        Some(key)
     }
     _ => None,
 };
@@ -100,6 +118,12 @@ struct Package {
     file: String,
     size: u64,
     sha256: String,
+}
+
+pub enum Check {
+    NoStableRelease,
+    Current,
+    Available(Update),
 }
 
 pub struct Update {
@@ -182,23 +206,32 @@ fn staging() -> io::Result<TempDir> {
     builder.tempdir()
 }
 
-pub fn check(cancel: &AtomicBool) -> io::Result<Option<Update>> {
+pub fn check(cancel: &AtomicBool) -> io::Result<Check> {
     let repo = repository()?;
-    let latest = format!("https://api.github.com/repos/{repo}/releases/latest");
+    let releases = format!("https://api.github.com/repos/{repo}/releases");
     let dir = staging()?;
     let fetch = |name: &str, url: &str, limit| {
         let path = dir.path().join(name);
         download::fetch(url, &path, limit, cancel, |_| {})?;
         fs::read(path)
     };
-    let release = serde_json::from_slice(&fetch("release", &latest, 1024 * 1024)?)?;
-    let Some(version) = newer(release)? else {
-        return Ok(None);
+    let release = match fetch("release", &format!("{releases}/latest"), 1024 * 1024) {
+        Ok(data) => serde_json::from_slice(&data)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            // GitHub also returns 404 for inaccessible repositories.
+            let list = fetch("list", &format!("{releases}?per_page=1"), 1024 * 1024)?;
+            let entries: Vec<Release> = serde_json::from_slice(&list)?;
+            if entries.iter().all(|entry| entry.draft || entry.prerelease) {
+                return Ok(Check::NoStableRelease);
+            }
+            return Err(error);
+        }
+        Err(error) => return Err(error),
     };
-    let package = match (
-        KEY.filter(|k| !k.is_empty()),
-        platform::suffix(&env::current_exe()?),
-    ) {
+    let Some(version) = newer(release)? else {
+        return Ok(Check::Current);
+    };
+    let package = match (PUBLIC_KEY, platform::suffix(&env::current_exe()?)) {
         (Some(key), Some(suffix)) => {
             let data = fetch("manifest", &asset(&version, "update.json")?, 16384)?;
             let signature = fetch("signature", &asset(&version, "update.json.sig")?, 64)?;
@@ -206,7 +239,7 @@ pub fn check(cancel: &AtomicBool) -> io::Result<Option<Update>> {
         }
         _ => None,
     };
-    Ok(Some(Update { version, package }))
+    Ok(Check::Available(Update { version, package }))
 }
 
 pub struct Download {
@@ -232,23 +265,30 @@ pub fn download(
         cancel,
         progress,
     )?;
-    download::verify(&path, &package)?;
-    Ok(Download {
-        dir,
-        version: update.version,
-        package,
-    })
+    Download::verified(dir, update.version, package)
 }
 
 impl Download {
+    fn verified(dir: TempDir, version: Version, package: Package) -> io::Result<Self> {
+        download::verify(&dir.path().join(&package.file), &package)?;
+        Ok(Self {
+            dir,
+            version,
+            package,
+        })
+    }
+
     pub fn install(self) -> io::Result<Restart> {
-        let exe = env::current_exe()?;
+        self.install_at(&env::current_exe()?)
+    }
+
+    fn install_at(self, exe: &Path) -> io::Result<Restart> {
         let suffix =
-            platform::suffix(&exe).ok_or_else(|| io::Error::other("Unsupported installation"))?;
+            platform::suffix(exe).ok_or_else(|| io::Error::other("Unsupported installation"))?;
         if self.package.file != format!("StatWisp-{}-{suffix}", self.version) {
             return Err(io::Error::other("Installation changed"));
         }
-        platform::install(self, &exe)
+        platform::install(self, exe)
     }
 }
 
@@ -311,9 +351,10 @@ fn probe(exe: &Path, version: &Version) -> io::Result<()> {
     };
     if read("--version")? != format!("StatWisp {version}")
         || !read("--update-source")?.eq_ignore_ascii_case(repository()?)
+        || read("--update-public-key")? != PUBLIC_KEY.unwrap_or("disabled")
     {
         return Err(io::Error::other(
-            "Unexpected installed version or update source",
+            "Unexpected installed version, update source or public key",
         ));
     }
     Ok(())
@@ -328,6 +369,55 @@ pub use replace::Restart;
 mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
+
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "requires native release packages and their build-time update settings"]
+    fn packaged_update_and_recovery() -> io::Result<()> {
+        use std::path::PathBuf;
+        let dist = env::var_os("STATWISP_DIST_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/dist"));
+        let installation = staging()?;
+        let version = Version::parse(CURRENT).expect("Cargo version");
+        #[cfg(target_os = "linux")]
+        let exe = {
+            let deb = dist.join(format!("StatWisp-{version}-linux-x86_64.deb"));
+            platform::verify_deb(&deb, &version)?;
+            let usr = installation.path().join("usr");
+            fs::create_dir_all(usr.join("share/applications"))?;
+            fs::write(usr.join("share/applications/statwisp.desktop"), [])?;
+            usr.join("bin/statwisp")
+        };
+        #[cfg(target_os = "macos")]
+        let exe = {
+            let contents = installation.path().join("StatWisp.app/Contents");
+            fs::create_dir_all(&contents)?;
+            fs::copy(
+                dist.join("StatWisp.app/Contents/Info.plist"),
+                contents.join("Info.plist"),
+            )?;
+            contents.join("MacOS/StatWisp")
+        };
+        fs::create_dir_all(exe.parent().expect("Installation directory"))?;
+        fs::write(&exe, b"previous installation")?;
+        let suffix = platform::suffix(&exe).expect("Supported installation");
+        let file = format!("StatWisp-{version}-{suffix}");
+        let dir = staging()?;
+        let source = dist.join(&file);
+        let (size, digest) = download::digest(&source)?;
+        fs::copy(source, dir.path().join(&file))?;
+        let package = Package {
+            file,
+            size,
+            sha256: digest.iter().map(|b| format!("{b:02x}")).collect(),
+        };
+        let restart = Download::verified(dir, version.clone(), package)?.install_at(&exe)?;
+        probe(&exe, &version)?;
+        drop(restart);
+        assert_eq!(fs::read(&exe)?, b"previous installation");
+        Ok(())
+    }
 
     #[test]
     fn stable_release_only_advances_the_current_version() {

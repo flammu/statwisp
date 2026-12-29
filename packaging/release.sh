@@ -62,22 +62,45 @@ manifest() {
 
 verify_signature() {
     [[ ${STATWISP_UPDATE_PUBLIC_KEY:-} =~ ^[a-f0-9]{64}$ ]] || fail "Missing or invalid update public key"
-    local public
-    public=$(mktemp)
-    printf '302a300506032b6570032100%s' "$STATWISP_UPDATE_PUBLIC_KEY" | xxd -r -p > "$public"
-    openssl pkeyutl -verify -pubin -inkey "$public" -keyform DER -rawin -in update.json -sigfile update.json.sig
-    rm -f "$public"
+    openssl pkeyutl -verify -pubin -keyform DER -rawin -in update.json -sigfile update.json.sig \
+        -inkey <(printf '302a300506032b6570032100%s' "$STATWISP_UPDATE_PUBLIC_KEY" | xxd -r -p)
 }
 
-sign() {
+sign_manifest() {
     [[ -n $signing_key ]] || fail "Missing Ed25519 signing key"
+    openssl pkeyutl -sign -rawin -passin pass: -inkey <(printf '%s\n' "$signing_key") \
+        -in update.json -out update.json.sig
+    verify_signature
+}
+
+check_signing() (
+    local dir
+    dir=$(mktemp -d)
+    trap 'rm -rf "$dir"' EXIT
+    cd "$dir"
+    printf 'StatWisp signing check\n' > update.json
+    sign_manifest
+)
+
+sign() {
     check_files dist "${packages[@]}" SHA256SUMS update.json
     cd dist
     sha256sum "${packages[@]}" | cmp - SHA256SUMS || fail "Package checksums do not match"
     manifest | cmp - update.json || fail "Update manifest does not match packages"
-    openssl pkeyutl -sign -rawin -inkey <(printf '%s\n' "$signing_key") -in update.json -out update.json.sig
-    verify_signature
+    sign_manifest
 }
+
+rehearse() (
+    local dir
+    dir=$(mktemp -d)
+    trap 'rm -rf "$dir"' EXIT
+    cp -R dist "$dir/"
+    cd "$dir"
+    signing_key=$(openssl genpkey -algorithm ED25519)
+    STATWISP_UPDATE_PUBLIC_KEY=$(printf '%s\n' "$signing_key" |
+        openssl pkey -pubout -outform DER | tail -c 32 | xxd -p -c 64)
+    sign
+)
 
 assemble() {
     check_files incoming/package-linux "${linux[@]}"
@@ -107,8 +130,13 @@ check_target() {
     ' >/dev/null || fail "Missing successful CI jobs for $GITHUB_SHA"
     api 'tags?per_page=100' --paginate | jq -se --arg tag "$tag" 'all(.[][]; .name != $tag)' >/dev/null ||
         fail "Cannot confirm tag availability: $tag"
-    api 'releases?per_page=100' --paginate | jq -se --arg tag "$tag" 'all(.[][]; .tag_name != $tag)' >/dev/null ||
-        fail "Cannot confirm release availability: $tag"
+    api 'releases?per_page=100' --paginate | jq -se --arg tag "$tag" '
+        def version: ltrimstr("v") | split("-")[0] | split(".") | map(tonumber);
+        all(.[][];
+            .tag_name != $tag and
+            (.draft or .prerelease or (.tag_name | test("^v[0-9]+[.][0-9]+[.][0-9]+$") | not)
+              or (.tag_name | version) < ($tag | version)))
+    ' >/dev/null || fail "Cannot confirm $tag is unused and newer than published stable releases"
 }
 
 draft() {
@@ -151,8 +179,10 @@ fi
 case ${1:-} in
     version) echo "$version" ;;
     preflight) check_target ;;
+    check-signing) check_signing ;;
     assemble) assemble ;;
+    rehearse) rehearse ;;
     sign) sign ;;
     draft) draft ;;
-    *) fail "Usage: $0 {version|preflight|assemble|sign|draft}" ;;
+    *) fail "Usage: $0 {version|preflight|check-signing|assemble|rehearse|sign|draft}" ;;
 esac

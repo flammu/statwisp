@@ -7,8 +7,10 @@ on:
       - Cargo.toml
       - Cargo.lock
       - packaging/**
+      - crates/statwisp/src/main.rs
       - crates/statwisp/src/updater/**
       - crates/statwisp/src/desktop/updates.rs
+      - crates/statwisp/src/desktop/panel/updates.rs
   workflow_dispatch:
     inputs:
       draft:
@@ -44,12 +46,15 @@ jobs:
           ./packaging/release.sh version
           shellcheck packaging/*.sh
       - name: Check main, CI and release availability
-        if: github.event_name == 'workflow_dispatch' && inputs.draft
+        if: github.event_name == 'workflow_dispatch' && (inputs.draft || github.ref == 'refs/heads/main')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          [[ $STATWISP_UPDATE_PUBLIC_KEY =~ ^[a-f0-9]{64}$ ]]
-          ./packaging/release.sh preflight
+        run: ./packaging/release.sh preflight
+      - name: Check the update key pair with a fixed test message
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          STATWISP_UPDATE_PRIVATE_KEY: ${{ secrets.STATWISP_UPDATE_PRIVATE_KEY }}
+        run: ./packaging/release.sh check-signing
 
   audit:
     needs: prepare
@@ -99,7 +104,6 @@ jobs:
           ./packaging/linux.sh
           readelf -d target/release/statwisp | grep -F '(RELR)'
           ar t target/dist/*.deb | grep -Fx data.tar.xz
-          cargo test --locked --release -p statwisp --bin statwisp updater::
           sudo apt-get install -y ./target/dist/*.deb
           version=$(./packaging/release.sh version)
           test "$(/usr/bin/statwisp --version)" = "StatWisp $version"
@@ -112,6 +116,10 @@ jobs:
       - name: Build and verify the Apple silicon disk image
         if: runner.os == 'macOS'
         run: ./packaging/macos.sh
+      - name: Exercise packaged updates and recovery in a temporary installation
+        if: runner.os != 'Windows'
+        run: |
+          cargo test --locked --release -p statwisp --bin statwisp updater:: -- --include-ignored
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.platform }}
@@ -139,7 +147,9 @@ jobs:
       - name: Check the complete package set and generate checksums
         run: |
           ./packaging/release.sh assemble
+          ./packaging/release.sh rehearse
           cd dist
+          test ! -e update.json.sig
           sha256sum --check --strict SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

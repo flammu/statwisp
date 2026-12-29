@@ -47,13 +47,15 @@ Ordinary local builds skip update checks. The workflow embeds its own repository
 export STATWISP_UPDATE_REPOSITORY=example/StatWisp
 cargo build --locked --release
 target/release/statwisp --update-source
+target/release/statwisp --update-public-key
+target/release/statwisp --check-updates
 ```
 
-The command prints the repository or `disabled`. The app checks GitHub's latest stable release without credentials. The repository needs a published stable release. A build with a source alone offers manual downloads. In-app installation also requires a trusted public key and a [supported installation](usage.md#update-statwisp).
+The first two commands print the embedded values or `disabled`. The third checks GitHub's latest stable release without credentials or installation. A build with a source alone offers manual downloads. In-app installation also requires a trusted public key and a [supported installation](usage.md#update-statwisp). Configure the source and public key before building the first distributed version. Users of an earlier unconfigured build need one manual installation.
 
 ## Configure update signing
 
-Generate one Ed25519 key pair with OpenSSL 3 in a new private directory outside the checkout. Keep an encrypted backup. The last command prints the public key.
+Reuse the original Ed25519 key pair for every release. For a new project without a key, generate one with OpenSSL 3 in a private directory outside the checkout. Keep an encrypted backup. The last command prints the public key.
 
 ```sh
 umask 077
@@ -64,9 +66,9 @@ openssl pkey -in statwisp-update.pem -pubout -outform DER | tail -c 32 | xxd -p 
 | GitHub Actions setting | Value |
 | --- | --- |
 | Repository variable `STATWISP_UPDATE_PUBLIC_KEY` | 64 lowercase hexadecimal characters. Export the same variable before local builds that need in-app installation. |
-| Repository secret `STATWISP_UPDATE_PRIVATE_KEY` | Complete PEM including both boundary lines. Only the draft signing step receives it. |
+| Repository secret `STATWISP_UPDATE_PRIVATE_KEY` | Complete PEM including both boundary lines. Only the key check and draft signing steps on manually dispatched `main` runs receive it. |
 
-Restrict access to the workflow and secret. Changing keys requires a migration for installed clients. The [release script](../packaging/release.sh) signs the exact bytes of `update.json` and verifies `update.json.sig`. The [client](../crates/statwisp/src/updater/mod.rs) checks the signature, repository, version, package name, length and SHA-256. The package limit is 128 MiB.
+Restrict access to the workflow and secret. Changing keys requires a migration for installed clients. The [release script](../packaging/release.sh) signs the exact bytes of `update.json` and verifies `update.json.sig`. The [client](../crates/statwisp/src/updater/mod.rs) checks the signature, repository, version, package name, length and SHA-256. The package limit is 128 MiB. Packaging and installation both check that the new executable reports the expected version, source and public key.
 
 ## Sign native packages locally
 
@@ -81,6 +83,9 @@ Use a trusted machine with platform credentials already provisioned. Sign before
 2. Run **Actions → Release → Run workflow** on the candidate branch with draft creation unchecked. PRs matching the workflow's release paths also rehearse automatically. Review the cargo-deny advisory check and warnings.
 3. Download the **StatWisp** artifact within 14 days. It contains five packages, `SHA256SUMS` and an unsigned `update.json`. Check clean installation, launch, [native behavior](verification.md#native-desktop-checklist), [resource use](verification.md#reproduce-the-resource-profile), upgrade and removal.
 4. Merge and wait for all three [CI](../.github/workflows/ci.yml) platform jobs to pass on the exact `main` push commit.
+5. Run **Release** on `main` with **Create a draft release** unchecked to verify readiness. This checks the commit, CI, unused tag and release, and that the numeric version exceeds every published stable version. It signs a fixed test message to confirm the configured keys match. No tag or draft is created.
+
+Every rehearsal tests the installer and portable ZIP on Windows, validates the DEB metadata and exercises replacement and recovery with the Linux archive and macOS disk image. The final job signs a temporary copy of the assembled manifest with a disposable key and verifies the signature. The uploaded rehearsal artifact stays unsigned.
 
 ## Create and publish
 
@@ -90,7 +95,7 @@ Open the verified draft link in the job summary. Check the target commit, `v<ver
 
 ## Check in-app upgrades
 
-Use disposable installations of the previous version and a newer signed stable release. Exercise all five layouts. Verify version, source, launch arguments, settings, placement and single-instance behavior after restart. Include custom Windows paths, macOS outside the DMG and both accepting and declining PackageKit authorization.
+Use disposable installations of the previous version and a newer signed stable release. Exercise all five layouts. Verify version, source, public key, launch arguments, settings, placement and single-instance behavior after restart. Include custom Windows paths, macOS outside the DMG and both accepting and declining PackageKit authorization.
 
 Test cancellation, invalid signatures, a mismatched repository, corrupt packages and read-only destinations. Confirm the previous version remains usable after rejection.
 

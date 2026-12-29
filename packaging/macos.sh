@@ -117,6 +117,7 @@ hdiutil verify -quiet "$stage/$dmg"
     "$binary" --help
     [[ $("$binary" --version) == "StatWisp $version" ]]
     [[ $("$binary" --update-source) == "${STATWISP_UPDATE_REPOSITORY:-disabled}" ]]
+    [[ $("$binary" --update-public-key) == "${STATWISP_UPDATE_PUBLIC_KEY:-disabled}" ]]
 )
 
 (

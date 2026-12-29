@@ -41,6 +41,7 @@ portable="$stage/portable/$name/usr/bin/statwisp"
 "$portable" --help
 [[ $("$portable" --version) == "StatWisp $version" ]]
 [[ $("$portable" --update-source) == "${STATWISP_UPDATE_REPOSITORY:-disabled}" ]]
+[[ $("$portable" --update-public-key) == "${STATWISP_UPDATE_PUBLIC_KEY:-disabled}" ]]
 
 mkdir "$root/DEBIAN" "$stage/debian"
 touch "$stage/debian/control"
