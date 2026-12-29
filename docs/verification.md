@@ -27,6 +27,8 @@ The Linux DEB and tar.gz contained identical executables, as did the Windows ins
 
 An isolated Linux desktop ran two test builds labeled `0.0.0` and `0.1.0` against a local HTTPS server with a disposable update key. The test covered [no stable release](images/linux-no-stable-release.png), [an available update](images/linux-update-available.png), skipping and manually checking again, cancellation, invalid signatures and a corrupt archive. The portable installation upgraded and restarted with its original settings and single-instance behavior. No test version was published.
 
+An Ubuntu 24.04 container tested the same upgrade with PackageKit and the APT backend. The previous version remained usable without authorization. An authorized transaction installed the DEB and restarted StatWisp. On the minimal image, PackageKit required `shared-mime-info` to recognize the package.
+
 The [release rehearsal](releases.md#prepare-a-candidate) also checks the DEB identity and exercises portable Linux and macOS installation and rollback in temporary directories. Verify a live signed upgrade on all five installation layouts before relying on a new release channel.
 
 Formatting, Clippy, Actionlint, ShellCheck and the locked advisory check passed. The advisory check warned about four unmaintained transitive dependencies at the time of the run (`chrono`, `zbus_names`, `zvariant` and `zvariant_derive`).

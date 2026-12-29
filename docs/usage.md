@@ -137,6 +137,6 @@ Run `statwisp --check-updates` to check once without opening the desktop, downlo
 
 - **Windows** needs the registered install directory and uninstaller, or a writable portable folder with `statwisp.portable` beside `statwisp.exe`. Keep system curl, PowerShell and tar available for ZIP updates.
 - **macOS** needs an Apple silicon app in a writable location outside the DMG.
-- **Linux** uses system curl and PackageKit for DEB updates. For portable updates, keep the extracted `usr` tree together in a writable directory.
+- **Linux** uses system curl. In-app DEB upgrades require `packagekit` and `shared-mime-info`. Without the PackageKit service or MIME database, the app offers a manual download. For portable updates, keep the extracted `usr` tree together in a writable directory.
 
 See [recovery](releases.md#recovery) if the new version fails to start.

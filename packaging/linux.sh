@@ -65,7 +65,7 @@ CONTROL
 if [[ -n ${STATWISP_UPDATE_REPOSITORY:-} ]]; then
     printf 'Homepage: https://github.com/%s\n' "$STATWISP_UPDATE_REPOSITORY" >> "$root/DEBIAN/control"
     if [[ -n ${STATWISP_UPDATE_PUBLIC_KEY:-} ]]; then
-        echo 'Recommends: packagekit' >> "$root/DEBIAN/control"
+        echo 'Recommends: packagekit, shared-mime-info' >> "$root/DEBIAN/control"
     fi
 fi
 dpkg-deb --root-owner-group -Zxz -z6 --build "$root" "$stage/$name.deb"

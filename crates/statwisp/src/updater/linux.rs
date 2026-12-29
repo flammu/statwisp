@@ -11,6 +11,13 @@ pub(super) fn suffix(exe: &Path) -> Option<&'static str> {
         return None;
     }
     if exe == Path::new("/usr/bin/statwisp") {
+        // PackageKit needs the shared MIME database to recognize local DEBs.
+        if !Path::new("/usr/share/mime/mime.cache").is_file()
+            || !Path::new("/usr/share/dbus-1/system-services/org.freedesktop.PackageKit.service")
+                .is_file()
+        {
+            return None;
+        }
         let output = command("/usr/bin/dpkg-query")
             .args(["-S", "/usr/bin/statwisp"])
             .output()
