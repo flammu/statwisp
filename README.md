@@ -2,7 +2,7 @@
 
 StatWisp is a lightweight system monitor written in Rust for Windows, macOS and Linux. Its floating overlay shows network speeds, CPU, RAM, GPU, graphics memory and disk activity.
 
-[Quick start](#run-from-source) · [User guide](docs/usage.md) · [Packages](docs/releases.md#packages)
+**[Download StatWisp](https://github.com/flammu/statwisp/releases/latest)** · [Installation](docs/releases.md#packages) · [User guide](docs/usage.md) · [Run from source](#run-from-source)
 
 ## Low resource use
 
