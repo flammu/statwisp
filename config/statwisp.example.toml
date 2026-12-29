@@ -1,0 +1,24 @@
+schema_version = 1
+language = "en"
+metrics = ["download", "upload", "cpu", "ram", "gpu", "vram", "disk_activity"]
+
+[sampling]
+interval_ms = 1000
+interfaces = []
+
+[taskbar]
+visible = true
+
+[overlay]
+visible = true
+always_on_top = true
+click_through = false
+opacity_percent = 80
+size = "medium"
+
+[macos]
+all_spaces = false
+compact_menu_bar = false
+
+[updates]
+auto_check = false

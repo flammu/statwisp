@@ -1,0 +1,124 @@
+use super::{Command, Frame, Palette, Rect};
+use crate::desktop::Desktop;
+use accesskit::Role;
+use statwisp::i18n::Language;
+
+pub(in crate::desktop) struct Menu {
+    language: Language,
+    pub items: Vec<(&'static str, Command, Option<bool>)>,
+    pub selected: Option<usize>,
+    #[cfg(all(target_os = "linux", feature = "x11"))]
+    pub was_focused: bool,
+}
+
+impl Menu {
+    pub fn new(app: &Desktop) -> Self {
+        let draft = app.runtime.settings().draft();
+        let labels = draft.language.labels();
+        let mut items = Vec::new();
+        #[cfg(target_os = "macos")]
+        if app.tray.is_some() {
+            items.push((
+                labels.compact,
+                Command::ToggleCompact,
+                Some(draft.macos.compact_menu_bar),
+            ));
+        }
+        #[cfg(target_os = "windows")]
+        {
+            use crate::desktop::Surface;
+            for (label, surface, on) in [
+                (labels.overlay, Surface::Overlay, draft.overlay.visible),
+                (labels.taskbar, Surface::Taskbar, draft.taskbar.visible),
+            ] {
+                if app.tray.is_some() || surface == Surface::Taskbar {
+                    items.push((label, Command::SetVisibility(surface, !on), Some(on)));
+                }
+            }
+        }
+        items.push((
+            if app.runtime.paused() {
+                labels.resume
+            } else {
+                labels.pause
+            },
+            Command::TogglePause,
+            None,
+        ));
+        items.push((labels.open_metrics, Command::Metrics, None));
+        items.push((labels.open_settings, Command::Settings, None));
+        #[cfg(not(target_os = "windows"))]
+        if app.tray.is_some() {
+            items.push((labels.hide_overlay, Command::Close, None));
+        }
+        if crate::updater::configured() {
+            items.push((labels.check_updates, Command::CheckUpdates, None));
+        }
+        items.push((labels.quit, Command::Quit, None));
+        Self {
+            language: draft.language,
+            items,
+            selected: None,
+            #[cfg(all(target_os = "linux", feature = "x11"))]
+            was_focused: false,
+        }
+    }
+
+    pub fn height(&self) -> i32 {
+        self.items.len() as i32 * 26 + 8
+    }
+    pub fn cycle(&mut self, down: bool) {
+        let len = self.items.len();
+        self.selected = Some(if down {
+            self.selected.map_or(0, |i| (i + 1) % len)
+        } else {
+            (self.selected.unwrap_or(0) + len - 1) % len
+        });
+    }
+    pub fn draw(&self, f: &mut Frame, p: &Palette) {
+        f.focus = self.selected.map(|i| self.items[i].1);
+        if let Some(access) = &mut f.access {
+            access.root.set_label(self.language.labels().menu_title);
+            access.root.set_language(self.language.key());
+        }
+        f.background(p, 180, self.height());
+        for (i, &(label, cmd, on)) in self.items.iter().enumerate() {
+            let y = i as i32 * 26 + 4;
+            let r = Rect(4, y, 172, 26);
+            if let Some(access) = &mut f.access {
+                access.button(r, label, cmd, true, |node| {
+                    if let Some(value) = on {
+                        node.set_role(Role::MenuItemCheckBox);
+                        node.set_toggled(value.into());
+                    } else {
+                        node.set_role(Role::MenuItem);
+                    }
+                });
+            }
+            if self.selected.map_or(f.hover == Some(cmd), |row| row == i) {
+                f.fill(r, p.hover)
+            }
+            f.label(
+                Rect(13, y, if on.is_some() { 122 } else { 154 }, 26),
+                label,
+                13,
+                if cmd == Command::Quit {
+                    p.danger
+                } else {
+                    p.text
+                },
+            );
+            if let Some(enabled) = on {
+                f.fill(
+                    Rect(140, y + 7, 26, 12),
+                    if enabled { p.accent } else { p.muted },
+                );
+                f.fill(
+                    Rect(if enabled { 155 } else { 143 }, y + 9, 8, 8),
+                    p.background,
+                );
+            }
+            f.hit(r, cmd);
+        }
+    }
+}
