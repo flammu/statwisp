@@ -11,6 +11,13 @@ pub(super) fn suffix(exe: &Path) -> Option<&'static str> {
         return None;
     }
     if exe == Path::new("/usr/bin/statwisp") {
+        // PackageKit needs the shared MIME database to recognize local DEBs.
+        if !Path::new("/usr/share/mime/mime.cache").is_file()
+            || !Path::new("/usr/share/dbus-1/system-services/org.freedesktop.PackageKit.service")
+                .is_file()
+        {
+            return None;
+        }
         let output = command("/usr/bin/dpkg-query")
             .args(["-S", "/usr/bin/statwisp"])
             .output()
@@ -27,7 +34,7 @@ pub(super) fn suffix(exe: &Path) -> Option<&'static str> {
     .then_some(ARCHIVE)
 }
 
-fn verify_deb(file: &Path, version: &semver::Version) -> io::Result<()> {
+pub(super) fn verify_deb(file: &Path, version: &semver::Version) -> io::Result<()> {
     let output = command("/usr/bin/dpkg-deb")
         .arg("--field")
         .arg(file)
@@ -37,7 +44,7 @@ fn verify_deb(file: &Path, version: &semver::Version) -> io::Result<()> {
     let expected = [
         "Package: statwisp",
         "Architecture: amd64",
-        &format!("Version: {version}"),
+        &format!("Version: {}", version.to_string().replacen('-', "~", 1)),
         &format!("Homepage: https://github.com/{}", super::repository()?),
     ];
     if !output.status.success()

@@ -1,5 +1,5 @@
 use super::{Desktop, Event, Native, Options, Proxy};
-use crate::updater::{self, Download, Restart, Update};
+use crate::updater::{self, Check, Download, Restart, Update};
 use serde::{Deserialize, Serialize};
 use std::{
     fs, io,
@@ -30,6 +30,7 @@ pub(super) enum State {
     Idle,
     Checking,
     Current,
+    NoStableRelease,
     Available(Update),
     Downloading(u8),
     Installing,
@@ -37,7 +38,7 @@ pub(super) enum State {
 }
 
 pub(super) enum Message {
-    Checked(io::Result<Option<Update>>),
+    Checked(io::Result<Check>),
     Progress(u8),
     Downloaded(io::Result<Download>),
     Installed(io::Result<Restart>),
@@ -241,9 +242,7 @@ impl Desktop {
                     u.state = State::Idle;
                 }
             }
-            Action::Retry if matches!(u.state, State::Failed(_) | State::Current) => {
-                u.check(&self.proxy)
-            }
+            Action::Retry if matches!(u.state, State::Failed(_)) => u.check(&self.proxy),
             Action::Install
                 if matches!(u.state, State::Available(_))
                     && !self.editor.as_ref().is_some_and(|e| e.dirty) =>
@@ -299,7 +298,7 @@ impl Desktop {
             }
         };
         u.state = match message {
-            Message::Checked(Ok(Some(update))) => {
+            Message::Checked(Ok(Check::Available(update))) => {
                 if automatic
                     && (!self.runtime.settings().draft().updates.auto_check
                         || u.history.skipped.as_deref() == Some(&update.version.to_string()))
@@ -309,8 +308,9 @@ impl Desktop {
                     State::Available(update)
                 }
             }
-            Message::Checked(Ok(None)) if automatic => State::Idle,
-            Message::Checked(Ok(None)) => State::Current,
+            Message::Checked(Ok(_)) if automatic => State::Idle,
+            Message::Checked(Ok(Check::Current)) => State::Current,
+            Message::Checked(Ok(Check::NoStableRelease)) => State::NoStableRelease,
             Message::Checked(Err(e)) => failed(e, labels.check_failed),
             Message::Progress(n) => State::Downloading(n),
             Message::Downloaded(Err(e)) => failed(e, labels.download_failed),

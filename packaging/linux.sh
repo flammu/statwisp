@@ -41,6 +41,7 @@ portable="$stage/portable/$name/usr/bin/statwisp"
 "$portable" --help
 [[ $("$portable" --version) == "StatWisp $version" ]]
 [[ $("$portable" --update-source) == "${STATWISP_UPDATE_REPOSITORY:-disabled}" ]]
+[[ $("$portable" --update-public-key) == "${STATWISP_UPDATE_PUBLIC_KEY:-disabled}" ]]
 
 mkdir "$root/DEBIAN" "$stage/debian"
 touch "$stage/debian/control"
@@ -64,7 +65,7 @@ CONTROL
 if [[ -n ${STATWISP_UPDATE_REPOSITORY:-} ]]; then
     printf 'Homepage: https://github.com/%s\n' "$STATWISP_UPDATE_REPOSITORY" >> "$root/DEBIAN/control"
     if [[ -n ${STATWISP_UPDATE_PUBLIC_KEY:-} ]]; then
-        echo 'Recommends: packagekit' >> "$root/DEBIAN/control"
+        echo 'Recommends: packagekit, shared-mime-info' >> "$root/DEBIAN/control"
     fi
 fi
 dpkg-deb --root-owner-group -Zxz -z6 --build "$root" "$stage/$name.deb"

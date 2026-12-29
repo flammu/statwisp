@@ -4,15 +4,15 @@
 
 ## Results by environment
 
-These checks cover StatWisp 0.1.0 with unsigned Linux and Windows packages. The macOS check ran on Linux with the Swift step skipped.
+These checks cover StatWisp 0.1.0, including a [three-platform packaging rehearsal](https://github.com/flammu/statwisp/actions/runs/52483873708). The rehearsal produced five packages and an unsigned update manifest without creating a draft.
 
 | Environment | Verified | Still to check |
 | --- | --- | --- |
 | Linux x86-64 | 19 tests passed in each of the default, Wayland-only and optimized default builds. Cairo incremental and full repaints matched at 100%, 125% and 150%. | Real GNOME and KDE sessions, mixed displays, suspend and resume |
 | X11 and AT-SPI | Xvfb with a simulated tray covered host loss and return, click-through, relaunch, pause, keyboard navigation, accessible actions and reconnection. Layout checks covered 100–200% scaling and all three languages. | Live screen reader, window manager placement and compositor changes |
 | Wayland | Headless Weston showed the interactive fallback and accepted relaunch without changing preferences in both builds. | Real shell policies, input devices and dragging |
-| Windows x64 | 16 native tests passed, including GDI, WDDM and custom install paths. A same-version GNU upgrade retained the installation and taskbar. GNU and MSVC passed Clippy. | MSVC linking, clean install and uninstall, Explorer restart, mixed DPI, click-through and a screen reader |
-| macOS arm64 | Cross-target Clippy and packaging recovery fixtures | Native Xcode build, AppKit, VoiceOver, Spaces, sensors, DMG, signing and notarization |
+| Windows x64 | 16 native tests passed, including GDI, WDDM and custom install paths. A same-version GNU upgrade retained the installation and taskbar. The MSVC installer, portable ZIP, upgrade helper and uninstall passed on GitHub Actions. | Explorer restart, mixed DPI, click-through and a screen reader |
+| macOS arm64 | Native build, ad hoc code signature, DMG mounting and bundle checks on GitHub Actions | AppKit, VoiceOver, Spaces, sensors, Developer ID signing and notarization |
 
 ### Sensors and settings
 
@@ -25,7 +25,11 @@ These checks cover StatWisp 0.1.0 with unsigned Linux and Windows packages. The 
 
 The Linux DEB and tar.gz contained identical executables, as did the Windows installer and ZIP. The packaged binaries contained no build account or home directory paths. The tar.gz used numeric ownership. The Windows ZIP included its portable marker. An in-place Windows upgrade preserved the custom directory, shortcut, uninstaller, settings, placement and update history.
 
-Local fixtures covered disabled update checks, a repository change, signed manifests, package mismatches and early startup recovery. PackageKit, cross-version Windows updates, macOS upgrades and a signed release still need a [release rehearsal](releases.md#prepare-a-candidate).
+An isolated Linux desktop ran two test builds labeled `0.0.0` and `0.1.0` against a local HTTPS server with a disposable update key. The test covered [no stable release](images/linux-no-stable-release.png), [an available update](images/linux-update-available.png), skipping and manually checking again, cancellation, invalid signatures and a corrupt archive. The portable installation upgraded and restarted with its original settings and single-instance behavior. No test version was published.
+
+An Ubuntu 24.04 container tested the same upgrade with PackageKit and the APT backend. The previous version remained usable without authorization. An authorized transaction installed the DEB and restarted StatWisp. On the minimal image, PackageKit required `shared-mime-info` to recognize the package.
+
+The [release rehearsal](releases.md#prepare-a-candidate) also checks the DEB identity and exercises portable Linux and macOS installation and rollback in temporary directories. Verify a live signed upgrade on all five installation layouts before relying on a new release channel.
 
 Formatting, Clippy, Actionlint, ShellCheck and the locked advisory check passed. The advisory check warned about four unmaintained transitive dependencies at the time of the run (`chrono`, `zbus_names`, `zvariant` and `zvariant_derive`).
 

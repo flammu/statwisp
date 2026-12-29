@@ -4,6 +4,7 @@ use std::{
     fs::{self, File},
     io::{self, Read},
     path::Path,
+    process::Stdio,
     sync::atomic::{AtomicBool, Ordering},
     thread,
     time::Duration,
@@ -31,7 +32,8 @@ pub(super) fn fetch(
             "-q",
             "--fail",
             "--silent",
-            "--show-error",
+            "--write-out",
+            "%{http_code}",
             "--location",
             "--max-redirs",
             if url.starts_with("https://api.github.com/") {
@@ -55,6 +57,7 @@ pub(super) fn fetch(
         ])
         .arg(path)
         .arg(url)
+        .stdout(Stdio::piped())
         .spawn()?;
     let mut previous = 0;
     loop {
@@ -64,8 +67,15 @@ pub(super) fn fetch(
             return Err(io::Error::other("Transfer cancelled or too large"));
         }
         if let Some(status) = super::poll(&mut child)? {
-            if !status.success() || fs::metadata(path)?.len() > limit {
-                return Err(io::Error::other(format!("Transfer failed: {status}")));
+            let response = child.wait_with_output()?.stdout;
+            if status.code() == Some(22) && response == b"404" {
+                return Err(io::Error::new(io::ErrorKind::NotFound, "HTTP 404"));
+            }
+            if !status.success() || response != b"200" || fs::metadata(path)?.len() > limit {
+                return Err(io::Error::other(format!(
+                    "Transfer failed: {status}, HTTP {}",
+                    String::from_utf8_lossy(&response)
+                )));
             }
             return Ok(());
         }

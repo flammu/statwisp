@@ -80,6 +80,7 @@ jobs:
         run: |
           cargo build --locked -p statwisp --bin statwisp
           test "$(target/debug/statwisp --update-source)" = disabled
+          test "$(target/debug/statwisp --update-public-key)" = disabled
           /usr/bin/python3 scripts/check-atspi.py
           /usr/bin/python3 scripts/check-wayland.py
       - name: Check the configured update source
