@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/flammu/statwisp/releases/tag/v0.1.1) — 2026-12-30
+
+### macOS
+
+- Left-clicking menu bar readings now leaves the overlay unchanged.
+- Right-click the overlay to switch **Overlay** and **Menu bar widget** on or off independently, as on Windows. Both choices persist across restarts. Turning off the widget keeps a compact CPU icon for access to the menu.
+- Returning from Settings now respects the saved overlay visibility.
+
 ## [0.1.0](https://github.com/flammu/statwisp/releases/tag/v0.1.0) — 2026-12-29
 
 ### Monitoring
