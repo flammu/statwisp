@@ -93,11 +93,14 @@ enum Event {
     StatusMenu(PhysicalPosition<i32>),
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 #[derive(Clone, Copy, PartialEq)]
 enum Surface {
     Overlay,
+    #[cfg(target_os = "windows")]
     Taskbar,
+    #[cfg(target_os = "macos")]
+    MenuBar,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -105,10 +108,8 @@ enum Command {
     Drag,
     Done,
     Menu(PhysicalPosition<i32>),
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     SetVisibility(Surface, bool),
-    #[cfg(target_os = "macos")]
-    MenuBarClick,
     #[cfg(target_os = "macos")]
     ToggleCompact,
     TogglePause,
@@ -399,6 +400,30 @@ impl Desktop {
         }
     }
 
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    fn set_visibility(&mut self, el: &ActiveEventLoop, surface: Surface, enabled: bool) {
+        let result = match surface {
+            Surface::Overlay => self.save_field(|d| &mut d.overlay.visible, |v| *v = enabled),
+            #[cfg(target_os = "windows")]
+            Surface::Taskbar => self.save_field(|d| &mut d.taskbar.visible, |v| *v = enabled),
+            #[cfg(target_os = "macos")]
+            Surface::MenuBar => {
+                self.save_field(|d| &mut d.macos.compact_menu_bar, |v| *v = !enabled)
+            }
+        };
+        if let Err(error) = result {
+            self.error = Some(error);
+            self.show(el, Page::Settings);
+        } else if surface == Surface::Overlay && self.editor.is_none() {
+            if enabled {
+                self.force_interactive = false;
+                self.show(el, Page::Monitor);
+            } else if self.tray.is_some() {
+                self.hide();
+            }
+        }
+    }
+
     fn command(&mut self, el: &ActiveEventLoop, cmd: Command) {
         self.menu = None;
         if self.updates.installing() && matches!(cmd, Command::Quit | Command::Edit(_)) {
@@ -429,42 +454,16 @@ impl Desktop {
                     },
                 );
             }
-            #[cfg(target_os = "macos")]
-            Command::MenuBarClick => {
-                if !self.runtime.settings().draft().macos.compact_menu_bar {
-                    self.command(el, Command::ToggleOverlay);
-                }
-                return;
-            }
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            Command::SetVisibility(surface, enabled) => self.set_visibility(el, surface, enabled),
             #[cfg(target_os = "macos")]
             Command::ToggleCompact => {
-                if let Err(error) = self.save_field(
-                    |draft| &mut draft.macos.compact_menu_bar,
-                    |compact| *compact = !*compact,
-                ) {
-                    self.error = Some(error);
-                    self.show(el, Page::Settings);
-                }
+                let compact = self.runtime.settings().draft().macos.compact_menu_bar;
+                self.set_visibility(el, Surface::MenuBar, compact);
             }
-            #[cfg(target_os = "windows")]
-            Command::SetVisibility(surface, enabled) => {
-                if let Err(error) = self.save_field(
-                    |draft| match surface {
-                        Surface::Overlay => &mut draft.overlay.visible,
-                        Surface::Taskbar => &mut draft.taskbar.visible,
-                    },
-                    |visible| *visible = enabled,
-                ) {
-                    self.error = Some(error);
-                    self.show(el, Page::Settings);
-                } else if surface == Surface::Overlay && self.editor.is_none() {
-                    if enabled {
-                        self.force_interactive = false;
-                        self.show(el, Page::Monitor);
-                    } else if self.tray.is_some() {
-                        self.hide();
-                    }
-                }
+            #[cfg(target_os = "macos")]
+            Command::ToggleOverlay if self.editor.is_none() => {
+                self.set_visibility(el, Surface::Overlay, self.main.is_none());
             }
             Command::ToggleOverlay if self.main.is_none() => {
                 self.force_interactive = false;
@@ -478,7 +477,7 @@ impl Desktop {
                 }
             }
             Command::Back => {
-                #[cfg(target_os = "windows")]
+                #[cfg(any(target_os = "windows", target_os = "macos"))]
                 if self.tray.is_some() && !self.runtime.settings().overlay().visible {
                     self.hide();
                     self.refresh(el, false);

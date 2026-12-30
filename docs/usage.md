@@ -58,7 +58,9 @@ The widget uses free space beside the notification area on the primary horizonta
 
 ### macOS controls
 
-Click the menu bar readings to show or hide the overlay. Hover for details or right-click for the menu. A crowded menu bar can switch to two readings per column. Choose **Compact menu bar** from the menu to save a CPU icon instead. Click the icon to reopen the menu.
+Left-clicking the menu bar readings leaves the overlay unchanged. Hover for details or right-click for the menu. A crowded menu bar can switch to two readings per column.
+
+Right-click the overlay to toggle **Overlay** and **Menu bar widget** independently. Both switches save immediately and control startup visibility. Turning off the widget leaves a compact CPU icon. Click the icon or right-click the readings to show the overlay again or change **Compact menu bar**.
 
 Use **⌘,** for Settings and **⌘Q** to quit. **Show on all Spaces** applies to the monitor. Full-screen apps can still cover it.
 

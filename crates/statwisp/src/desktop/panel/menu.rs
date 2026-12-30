@@ -16,25 +16,23 @@ impl Menu {
         let draft = app.runtime.settings().draft();
         let labels = draft.language.labels();
         let mut items = Vec::new();
-        #[cfg(target_os = "macos")]
-        if app.tray.is_some() {
-            items.push((
-                labels.compact,
-                Command::ToggleCompact,
-                Some(draft.macos.compact_menu_bar),
-            ));
-        }
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         {
             use crate::desktop::Surface;
-            for (label, surface, on) in [
-                (labels.overlay, Surface::Overlay, draft.overlay.visible),
-                (labels.taskbar, Surface::Taskbar, draft.taskbar.visible),
-            ] {
-                if app.tray.is_some() || surface == Surface::Taskbar {
-                    items.push((label, Command::SetVisibility(surface, !on), Some(on)));
-                }
+            let mut switch = |label, surface, on: bool| {
+                items.push((label, Command::SetVisibility(surface, !on), Some(on)));
+            };
+            if app.tray.is_some() {
+                switch(labels.overlay, Surface::Overlay, draft.overlay.visible);
+                #[cfg(target_os = "macos")]
+                switch(
+                    labels.menu_bar,
+                    Surface::MenuBar,
+                    !draft.macos.compact_menu_bar,
+                );
             }
+            #[cfg(target_os = "windows")]
+            switch(labels.taskbar, Surface::Taskbar, draft.taskbar.visible);
         }
         items.push((
             if app.runtime.paused() {
@@ -47,7 +45,7 @@ impl Menu {
         ));
         items.push((labels.open_metrics, Command::Metrics, None));
         items.push((labels.open_settings, Command::Settings, None));
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(target_os = "linux")]
         if app.tray.is_some() {
             items.push((labels.hide_overlay, Command::Close, None));
         }
