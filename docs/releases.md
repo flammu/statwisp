@@ -12,7 +12,7 @@ The [Release workflow](../.github/workflows/release.yml) builds five packages fr
 | --- | --- | --- |
 | Windows x64 | Run the per-user installer or extract the ZIP and run `statwisp.exe`. Keep the portable marker beside it. | Run [`./packaging/windows.ps1`](../packaging/windows.ps1) in PowerShell 7. |
 | macOS Apple silicon | Copy `StatWisp.app` from the DMG to Applications. | [Build the app and DMG](../README.md#build-a-local-macos-app) |
-| Ubuntu 24.04 x86-64 | Run `sudo apt install ./StatWisp-0.1.0-linux-x86_64.deb` or extract the tar.gz and run `usr/bin/statwisp`. | Install `desktop-file-utils` and `dpkg-dev` alongside the [build prerequisites](../README.md#prerequisites), then run [`./packaging/linux.sh`](../packaging/linux.sh). |
+| Ubuntu 24.04 x86-64 | Run `sudo apt install ./StatWisp-0.1.1-linux-x86_64.deb` or extract the tar.gz and run `usr/bin/statwisp`. | Install `desktop-file-utils` and `dpkg-dev` alongside the [build prerequisites](../README.md#prerequisites), then run [`./packaging/linux.sh`](../packaging/linux.sh). |
 
 Use the packaging scripts for distribution. They remap local Rust source paths in the executables and write packages to `target/dist/` unless `STATWISP_DIST_DIR` overrides it. The Linux archive requires the same desktop libraries as the DEB.
 
@@ -25,14 +25,14 @@ The [Windows installer](../packaging/windows.nsi) reuses the registered director
 Download the package and `SHA256SUMS` from the same release. Compare the hash for the exact filename.
 
 - Linux — run `sha256sum --check --ignore-missing SHA256SUMS` and confirm the package passes.
-- macOS — run `shasum -a 256 StatWisp-0.1.0-macos-arm64.dmg`.
-- Windows — run `Get-FileHash StatWisp-0.1.0-windows-x86_64.zip -Algorithm SHA256` in PowerShell.
+- macOS — run `shasum -a 256 StatWisp-0.1.1-macos-arm64.dmg`.
+- Windows — run `Get-FileHash StatWisp-0.1.1-windows-x86_64.zip -Algorithm SHA256` in PowerShell.
 
 To verify build provenance with GitHub CLI, substitute the trusted repository and downloaded file in this example.
 
 ```sh
 repo=example/StatWisp
-file=StatWisp-0.1.0-linux-x86_64.deb
+file=StatWisp-0.1.1-linux-x86_64.deb
 gh attestation verify "$file" --repo "$repo" \
   --signer-workflow "$repo/.github/workflows/release.yml"
 ```

@@ -83,7 +83,7 @@ Record the build, OS, display backend, scale, sampling interval and tray availab
 | Desktop | Additional checks |
 | --- | --- |
 | Windows | Restart Explorer in a test session. Try overflow, centered and left-aligned buttons, full-screen apps and mixed DPI. Fill and free the taskbar gap. Check clicks on readings, gaps, edges and adjacent shell controls while live and paused. |
-| macOS | Build the [local app](../README.md#build-a-local-macos-app). Test appearance, full-screen transitions, Spaces, menu bar crowding, compact mode, Dock recovery and VoiceOver. |
+| macOS | Build the [local app](../README.md#build-a-local-macos-app). Left-click the menu bar readings with the overlay visible and hidden. Verify visibility stays unchanged. Toggle both switches in the overlay menu, restart and recover through the compact icon. Test appearance, full-screen transitions, Spaces, menu bar crowding, Dock recovery and VoiceOver. |
 | Linux | Test KDE with a host, GNOME without one and X11 with a compositor. Restart the tray host. Check Wayland dragging and unavailable controls. |
 
 ## Reproduce the resource profile
