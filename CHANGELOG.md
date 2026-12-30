@@ -8,6 +8,10 @@
 - Right-click the overlay to switch **Overlay** and **Menu bar widget** on or off independently, as on Windows. Both choices persist across restarts. Turning off the widget keeps a compact CPU icon for access to the menu.
 - Returning from Settings now respects the saved overlay visibility.
 
+### Linux
+
+- Updated the D-Bus dependencies to `zbus` 5.19.2 and `zvariant` 5.15.2 for [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740) and [RUSTSEC-2026-0741](https://rustsec.org/advisories/RUSTSEC-2026-0741).
+
 ## [0.1.0](https://github.com/flammu/statwisp/releases/tag/v0.1.0) — 2026-12-29
 
 ### Monitoring

@@ -51,7 +51,7 @@ softbuffer = { version = "0.4", default-features = false, features = ["wayland",
 raw-window-handle = { version = "0.6", optional = true }
 tray-icon = { version = "0.25.1", default-features = false, features = ["ksni"] }
 x11rb = { version = "0.13", features = ["shape"], optional = true }
-zbus = { version = "5.19.1", default-features = false, features = ["async-io"] }
+zbus = { version = "5.19.2", default-features = false, features = ["async-io"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
